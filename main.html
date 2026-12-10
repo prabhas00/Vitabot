@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>VitaBot — Full Disease Dataset (Offline)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{--bg:#f5f7fb;--card:#fff;--accent:#0b63d6}
+    body{font-family:Inter,Arial,Helvetica,sans-serif;background:var(--bg);display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px}
+    #app{width:720px;max-width:96%;background:var(--card);border-radius:12px;box-shadow:0 8px 30px rgba(13,38,76,0.08);padding:18px}
+    header{display:flex;gap:12px;align-items:center}
+    header h1{margin:0;font-size:20px}
+    #chat{height:520px;padding:14px;border-radius:10px;border:1px solid #eef3fb;background:#fcfdff;overflow:auto}
+    .msg{margin:12px 0;display:flex}
+    .msg.user{justify-content:flex-end}
+    .bubble{max-width:82%;padding:12px 14px;border-radius:14px;line-height:1.35;white-space:pre-wrap}
+    .bubble.user{background:#e6f0ff}
+    .bubble.bot{background:#f1f3f6}
+    #controls{display:flex;gap:8px;margin-top:12px}
+    input[type=text]{flex:1;padding:12px;border-radius:8px;border:1px solid #dde6f2}
+    button{background:var(--accent);color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+    button.secondary{background:#e7eefb;color:#0b63d6}
+    .meta{font-size:12px;color:#6b7280;margin-top:8px}
+    .small{font-size:12px;color:#666;margin-top:8px}
+    .pill{display:inline-block;padding:6px 8px;border-radius:8px;background:#eef7ff;border:1px solid #d7ecff;margin:4px;font-size:12px}
+    .list-item{margin-left:6px}
+    details{margin-top:8px}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div style="flex:1">
+        <h1>VitaBot — Comprehensive Health Awareness Chatbot (Offline)</h1>
+        <div class="meta">Ask about any disease, symptoms, prevention, or suggestions. (Demo only — not a diagnosis)</div>
+      </div>
+      <div>
+        <button id="btn-sample" class="secondary">Sample Questions</button>
+      </div>
+    </header>
+
+    <div id="chat" aria-live="polite"></div>
+
+    <div id="controls">
+      <input id="input" type="text" placeholder="e.g., What are symptoms of typhoid? Or I have fever and headache" />
+      <button id="send">Send</button>
+    </div>
+
+    <div class="small">Built-in dataset: 40+ diseases · Works offline · Created for hackathon/demo use</div>
+  </div>
+
+<script>
+// ===================== Dataset =====================
+const DB = [
+  { disease: "Malaria",
+    keywords: ["malaria","plasmodium"],
+    description: "Malaria: parasitic infection transmitted by Anopheles mosquitoes.",
+    symptoms: "Fever, chills, sweats, headache, nausea, muscle pains.",
+    prevention: "Use insecticide-treated nets, remove stagnant water, repellents, seek medical care for fever.",
+    suggestion: "See a doctor for blood test (RDT/microscopy) if fever persists."
+  },
+  { disease: "Dengue",
+    keywords: ["dengue"],
+    description: "Dengue: mosquito-borne viral disease (Aedes), can cause severe symptoms.",
+    symptoms: "High fever, severe headache, pain behind eyes, joint/muscle pain, rash, bleeding in severe cases.",
+    prevention: "Avoid mosquito breeding, use repellents, wear long sleeves, use nets where needed.",
+    suggestion: "Seek immediate care for severe abdominal pain, vomiting, bleeding, or dizziness."
+  },
+  { disease: "COVID-19",
+    keywords: ["covid","covid-19","coronavirus","sars-cov-2"],
+    description: "Viral respiratory infection caused by SARS-CoV-2; ranges from mild to severe.",
+    symptoms: "Fever, cough, fatigue, loss of taste/smell, sore throat, difficulty breathing.",
+    prevention: "Vaccination, masks in crowded places, hand hygiene, social distancing when necessary.",
+    suggestion: "Test if symptomatic and isolate; seek care for breathing difficulty."
+  },
+  { disease: "Typhoid",
+    keywords: ["typhoid","salmonella","typhus"],
+    description: "Bacterial infection (Salmonella Typhi) spread via contaminated food/water.",
+    symptoms: "Prolonged fever, weakness, stomach pain, headache, loss of appetite, sometimes rash.",
+    prevention: "Safe drinking water, food hygiene, handwashing, vaccination in high-risk areas.",
+    suggestion: "Medical evaluation and antibiotics are required for confirmed cases."
+  },
+  { disease: "Cholera",
+    keywords: ["cholera"],
+    description: "Acute diarrheal illness caused by Vibrio cholerae from contaminated water/food.",
+    symptoms: "Severe watery diarrhea, vomiting, dehydration, rapid heart rate.",
+    prevention: "Safe water, sanitation, oral rehydration salts, hygiene, vaccination where applicable.",
+    suggestion: "Immediate rehydration (ORS) and urgent medical care required."
+  },
+  { disease: "Tuberculosis",
+    keywords: ["tuberculosis","tb","mycobacterium"],
+    description: "Bacterial infection primarily affecting lungs; airborne transmission.",
+    symptoms: "Persistent cough (>2 weeks), weight loss, night sweats, fever, chest pain.",
+    prevention: "BCG vaccination, cough etiquette, rapid diagnosis and treatment of cases.",
+    suggestion: "Seek TB testing (sputum/geneXpert) if chronic cough or contact with TB patient."
+  },
+  { disease: "Pneumonia",
+    keywords: ["pneumonia","lung infection","pneumonitis"],
+    description: "Infection of lung tissue that can be bacterial, viral or fungal.",
+    symptoms: "Fever, cough with sputum, chest pain, difficulty breathing.",
+    prevention: "Vaccination (pneumococcal, influenza), hand hygiene, avoid smoking.",
+    suggestion: "See doctor for chest X-ray and antibiotics/antivirals as needed."
+  },
+  { disease: "Influenza",
+    keywords: ["influenza","flu"],
+    description: "Seasonal viral illness causing respiratory symptoms and systemic effects.",
+    symptoms: "Fever, chills, cough, sore throat, muscle aches, fatigue.",
+    prevention: "Annual flu vaccination, hand hygiene, avoid close contact when sick.",
+    suggestion: "Rest, fluids, seek medical advice if high risk or severe symptoms."
+  },
+  { disease: "Common Cold",
+    keywords: ["cold","common cold","rhinitis"],
+    description: "Mild viral upper respiratory infection.",
+    symptoms: "Runny nose, sneezing, sore throat, mild cough.",
+    prevention: "Hand hygiene, avoid touching face, avoid close contact during illness.",
+    suggestion: "Symptomatic care: rest, fluids, OTC relief for congestion."
+  },
+  { disease: "HIV/AIDS",
+    keywords: ["hiv","aids","human immunodeficiency virus"],
+    description: "Viral infection affecting immune system; transmitted via body fluids.",
+    symptoms: "Acute: flu-like illness; chronic: weight loss, recurrent infections, opportunistic illnesses.",
+    prevention: "Safe sex (condoms), testing, needle safety, antiretroviral therapy to prevent transmission.",
+    suggestion: "Get tested; early treatment (ART) improves outcomes and reduces transmission."
+  },
+  { disease: "Hepatitis A",
+    keywords: ["hepatitis a","hep a"],
+    description: "Viral liver infection commonly spread by contaminated food/water.",
+    symptoms: "Fever, fatigue, nausea, jaundice, abdominal pain.",
+    prevention: "Hand hygiene, safe food/water, vaccination.",
+    suggestion: "Supportive care; vaccination prevents disease."
+  },
+  { disease: "Hepatitis B",
+    keywords: ["hepatitis b","hep b"],
+    description: "Viral liver infection spread via blood and sexual contact.",
+    symptoms: "Fatigue, abdominal pain, jaundice, dark urine.",
+    prevention: "Vaccination, safe injection practices, safe sex.",
+    suggestion: "Testing and antiviral treatment if chronic infection."
+  },
+  { disease: "Hepatitis C",
+    keywords: ["hepatitis c","hep c"],
+    description: "Blood-borne viral liver infection, may become chronic.",
+    symptoms: "Often asymptomatic early; chronic may cause fatigue, liver damage.",
+    prevention: "Avoid sharing needles, screen blood products, safe medical practices.",
+    suggestion: "Testing and modern antiviral cures available; consult specialist."
+  },
+  { disease: "Diabetes (Type 1 & 2)",
+    keywords: ["diabetes","blood sugar","diabetes mellitus","type 1","type 2"],
+    description: "Metabolic disorder causing high blood glucose due to insulin issues.",
+    symptoms: "Increased thirst, frequent urination, fatigue, blurred vision, slow-healing wounds.",
+    prevention: "Healthy diet, regular exercise, weight control, regular checkups.",
+    suggestion: "Monitor blood sugar and follow medical management (insulin/oral meds)."
+  },
+  { disease: "Hypertension",
+    keywords: ["hypertension","high blood pressure","bp"],
+    description: "Condition of chronically elevated blood pressure increasing heart disease/stroke risk.",
+    symptoms: "Often asymptomatic; severe cases may cause headaches, dizziness.",
+    prevention: "Low-salt diet, exercise, weight control, limit alcohol, regular screening.",
+    suggestion: "Regular BP checks and treatment if diagnosed."
+  },
+  { disease: "Heart Disease",
+    keywords: ["heart disease","cardiac","coronary"],
+    description: "Includes ischemic heart disease, heart failure, arrhythmias.",
+    symptoms: "Chest pain, breathlessness, fatigue, palpitations, fainting.",
+    prevention: "Healthy lifestyle, control BP/cholesterol/diabetes, quit smoking.",
+    suggestion: "Seek urgent care for chest pain or suspected heart attack."
+  },
+  { disease: "Stroke",
+    keywords: ["stroke","brain attack","cva"],
+    description: "Sudden brain injury due to blood vessel blockage or bleed.",
+    symptoms: "Sudden weakness on one side, slurred speech, facial droop, confusion.",
+    prevention: "Control hypertension, diabetes, cholesterol; healthy lifestyle.",
+    suggestion: "Immediate emergency care — time-critical (thrombolysis window)."
+  },
+  { disease: "Asthma",
+    keywords: ["asthma","wheezing","bronchial"],
+    description: "Chronic airway inflammation causing episodic wheeze and breathlessness.",
+    symptoms: "Wheezing, cough (especially at night), chest tightness, shortness of breath.",
+    prevention: "Avoid triggers, use inhalers as prescribed, regular checkups.",
+    suggestion: "Have an action plan and seek emergency care for severe breathlessness."
+  },
+  { disease: "Allergies",
+    keywords: ["allergy","allergies","allergic","hayfever","hay fever"],
+    description: "Immune reaction to allergens like pollen, dust, foods, or insect stings.",
+    symptoms: "Sneezing, itchy eyes, runny nose, rashes, swelling in severe cases.",
+    prevention: "Avoid triggers, antihistamines, allergy testing, carry epipen if severe.",
+    suggestion: "See allergist for persistent/severe symptoms; emergency if anaphylaxis."
+  },
+  { disease: "Kidney Disease",
+    keywords: ["kidney","renal","kidney disease","ckd"],
+    description: "Reduced kidney function ranging from acute to chronic kidney disease.",
+    symptoms: "Fatigue, swelling, changes in urination, nausea, loss of appetite.",
+    prevention: "Control BP/diabetes, avoid nephrotoxins, stay hydrated.",
+    suggestion: "Regular tests (creatinine, urine) and nephrology follow-up if abnormal."
+  },
+  { disease: "Urinary Tract Infection",
+    keywords: ["uti","urinary tract infection","bladder infection"],
+    description: "Bacterial infection of urinary tract, more common in women.",
+    symptoms: "Burning urination, frequent urination, lower abdominal pain, fever sometimes.",
+    prevention: "Hydration, proper hygiene, urinate after intercourse, cranberry evidence mixed.",
+    suggestion: "See doctor for urine test and antibiotics if positive."
+  },
+  { disease: "Meningitis",
+    keywords: ["meningitis"],
+    description: "Inflammation of brain/spinal cord coverings; bacterial or viral causes.",
+    symptoms: "Severe headache, fever, neck stiffness, photophobia, confusion.",
+    prevention: "Vaccination (some types), early treatment of infections.",
+    suggestion: "Seek immediate medical care — bacterial meningitis is an emergency."
+  },
+  { disease: "Measles",
+    keywords: ["measles","rubeola"],
+    description: "Highly contagious viral illness with fever and rash.",
+    symptoms: "Fever, cough, conjunctivitis, Koplik spots, widespread rash.",
+    prevention: "MMR vaccination.",
+    suggestion: "Supportive care; preventable by vaccination."
+  },
+  { disease: "Chickenpox",
+    keywords: ["chickenpox","varicella"],
+    description: "Viral disease with itchy vesicular rash; often mild in children.",
+    symptoms: "Fever, itchy blisters across body.",
+    prevention: "Varicella vaccine, avoid contact with infected persons.",
+    suggestion: "Symptomatic care; watch for complications in adults/immunocompromised."
+  },
+  { disease: "Polio",
+    keywords: ["polio","poliomyelitis"],
+    description: "Viral disease that can cause paralysis; near-eliminated via vaccines.",
+    symptoms: "Often asymptomatic; can cause fever and acute flaccid paralysis.",
+    prevention: "Polio vaccination (OPV/IPV).",
+    suggestion: "Vaccination is critical; seek care for paralysis."
+  },
+  { disease: "Rabies",
+    keywords: ["rabies"],
+    description: "Viral infection transmitted by animal bites; nearly always fatal when symptomatic.",
+    symptoms: "Fever, weakness, agitation, hydrophobia, paralysis.",
+    prevention: "Post-exposure prophylaxis after animal bite; vaccination of animals.",
+    suggestion: "Immediate medical attention after any suspicious animal bite."
+  },
+  { disease: "Leprosy",
+    keywords: ["leprosy","hansen"],
+    description: "Chronic infection caused by Mycobacterium leprae affecting skin and nerves.",
+    symptoms: "Skin lesions with loss of sensation, nerve thickening, numbness.",
+    prevention: "Early detection and treatment, reduce stigma.",
+    suggestion: "Treatable with multi-drug therapy; see health center for diagnosis."
+  },
+  { disease: "Malnutrition",
+    keywords: ["malnutrition","undernutrition","malnourished"],
+    description: "Deficiency or excess of nutrients causing health problems.",
+    symptoms: "Weight loss, stunted growth (children), fatigue, weakness.",
+    prevention: "Balanced diet, supplementation where required, public health measures.",
+    suggestion: "Nutritionist or public health support for management."
+  },
+  { disease: "Ebola",
+    keywords: ["ebola"],
+    description: "Severe viral hemorrhagic fever with high mortality in outbreaks.",
+    symptoms: "Fever, severe weakness, vomiting, diarrhea, bleeding in severe cases.",
+    prevention: "Avoid contact with infected, safe burial practices, surveillance.",
+    suggestion: "Emergency isolation and specialist infectious disease care."
+  },
+  { disease: "Yellow Fever",
+    keywords: ["yellow fever"],
+    description: "Mosquito-borne viral disease causing jaundice and severe systemic illness.",
+    symptoms: "Fever, chills, jaundice, bleeding in severe cases.",
+    prevention: "Vaccination, mosquito control.",
+    suggestion: "Vaccination before travel to endemic areas."
+  },
+  { disease: "Zika",
+    keywords: ["zika"],
+    description: "Mosquito-borne viral infection associated with birth defects when pregnant.",
+    symptoms: "Mild fever, rash, joint pain, conjunctivitis.",
+    prevention: "Avoid mosquito bites, travel advisories during pregnancy.",
+    suggestion: "Pregnant women should consult health services before travel."
+  },
+  { disease: "HPV (Human Papillomavirus)",
+    keywords: ["hpv","human papillomavirus"],
+    description: "Common sexually transmitted virus; some types cause cancer.",
+    symptoms: "Often asymptomatic; some types cause warts or cervical changes.",
+    prevention: "HPV vaccination, safe sex practices, cervical screening.",
+    suggestion: "Vaccinate adolescents; regular screening for women."
+  },
+  { disease: "Osteoporosis",
+    keywords: ["osteoporosis","bone thinning"],
+    description: "Loss of bone density increasing fracture risk.",
+    symptoms: "Often no symptoms until fracture; back pain, height loss.",
+    prevention: "Calcium & vitamin D, weight-bearing exercise, avoid smoking.",
+    suggestion: "Bone density screening for at-risk groups."
+  },
+  { disease: "Arthritis",
+    keywords: ["arthritis","joint pain","osteoarthritis","rheumatoid"],
+    description: "Inflammatory or degenerative joint diseases causing pain/stiffness.",
+    symptoms: "Joint pain, stiffness, swelling, reduced range of motion.",
+    prevention: "Maintain healthy weight, exercise, early treatment of inflammatory types.",
+    suggestion: "See rheumatologist for chronic or severe symptoms."
+  },
+  { disease: "Alzheimer's Disease",
+    keywords: ["alzheimer","dementia"],
+    description: "Progressive neurodegenerative disease causing memory loss and cognitive decline.",
+    symptoms: "Memory impairment, confusion, difficulty with daily tasks.",
+    prevention: "Healthy lifestyle may reduce risk; no cure yet.",
+    suggestion: "Cognitive evaluation and support for caregivers."
+  },
+  { disease: "Parkinson's Disease",
+    keywords: ["parkinson","parkinsonism"],
+    description: "Neurodegenerative disorder affecting movement (tremor, rigidity).",
+    symptoms: "Tremor, bradykinesia, rigidity, balance problems.",
+    prevention: "No proven prevention; early medical management helps symptoms.",
+    suggestion: "Neurology evaluation for diagnosis and treatment."
+  },
+  { disease: "Acne",
+    keywords: ["acne","pimples"],
+    description: "Common skin condition causing pimples and possible scarring.",
+    symptoms: "Whiteheads, blackheads, inflamed lesions on face/body.",
+    prevention: "Gentle skin care, avoid picking, seek dermatology for severe cases.",
+    suggestion: "Topical treatments or dermatologist advice for persistent acne."
+  },
+  { disease: "Bronchitis",
+    keywords: ["bronchitis","bronchial"],
+    description: "Inflammation of bronchial tubes; acute often viral, chronic linked to smoking.",
+    symptoms: "Cough (may produce mucus), wheeze, chest discomfort.",
+    prevention: "Avoid smoking, get flu vaccine, hand hygiene.",
+    suggestion: "Seek care if high fever, breathlessness, or prolonged cough."
+  },
+  { disease: "Otitis Media (Ear Infection)",
+    keywords: ["ear infection","otitis","otitis media"],
+    description: "Middle ear infection common in children.",
+    symptoms: "Ear pain, fever, reduced hearing, irritability in kids.",
+    prevention: "Vaccination, breastfeeding, avoid smoke exposure.",
+    suggestion: "See pediatrician for ear pain or fever in children."
+  },
+  { disease: "Gastroenteritis",
+    keywords: ["gastroenteritis","stomach flu","food poisoning"],
+    description: "Inflammation of stomach/intestines usually due to infection.",
+    symptoms: "Diarrhea, vomiting, abdominal cramps, dehydration risk.",
+    prevention: "Safe food/water, hand hygiene, vaccine for rotavirus in children.",
+    suggestion: "Rehydrate; seek care if severe dehydration or bloody stools."
+  },
+  { disease: "Conjunctivitis",
+    keywords: ["conjunctivitis","pink eye"],
+    description: "Inflammation/infection of the conjunctiva (eye surface).",
+    symptoms: "Redness, discharge, itching, gritty sensation in eye.",
+    prevention: "Hand hygiene, avoid touching/share towels or eye makeup.",
+    suggestion: "See doctor for persistent discharge, pain, or vision changes."
+  }
+];
+
+// ===================== Helpers =====================
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const btnSample = document.getElementById('btn-sample');
+
+function appendMessage(text, who='bot', smallMeta=null){
+  const wrap = document.createElement('div');
+  wrap.className = 'msg ' + (who==='user' ? 'user' : 'bot');
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble ' + (who==='user' ? 'user' : 'bot');
+  bubble.textContent = text;
+  wrap.appendChild(bubble);
+  if(smallMeta){
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = smallMeta;
+    wrap.appendChild(meta);
+  }
+  chat.appendChild(wrap);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function appendPill(text){
+  const p = document.createElement('span');
+  p.className = 'pill';
+  p.textContent = text;
+  chat.appendChild(p);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function normalize(s){ return s.toLowerCase().replace(/[^\w\s]/g,' ').replace(/\s+/g,' ').trim(); }
+
+// detect emergency keywords
+function isEmergency(text){
+  return /\b(chest pain|cannot breathe|not breathing|severe bleeding|loss of consciousness|unconscious|seizure|stroke|sudden weakness|severe difficulty breathing)\b/i.test(text);
+}
+
+// find disease matches by keyword or by symptom words
+function findMatches(query){
+  const t = normalize(query);
+  let matches = [];
+
+  // exact disease keyword matching
+  for(const item of DB){
+    for(const kw of item.keywords){
+      if(t.includes(normalize(kw))){
+        matches.push({score: 100, item});
+        break;
+      }
+    }
+  }
+
+  // symptom-based partial matching: check symptom words inside descriptions/symptoms
+  const tokens = t.split(' ');
+  for(const item of DB){
+    let score = 0;
+    const hay = (item.description + ' ' + item.symptoms + ' ' + item.prevention + ' ' + item.disease).toLowerCase();
+    for(const token of tokens){
+      if(token.length < 3) continue;
+      if(hay.includes(token)) score += 5;
+      // stronger if token appears in disease name or keywords
+      for(const kw of item.keywords){
+        if(normalize(kw) === token) score += 20;
+      }
+    }
+    if(score > 0){
+      // only add if not already in matches
+      if(!matches.some(m => m.item.disease === item.disease)){
+        matches.push({score, item});
+      }
+    }
+  }
+
+  // sort by score desc
+  matches.sort((a,b)=> b.score - a.score);
+  return matches.map(m=>m.item);
+}
+
+// format response for a single disease
+function formatDiseaseResponse(item){
+  let out = `${item.disease}\n\nDescription: ${item.description}\n\nSymptoms: ${item.symptoms}\n\nPrevention: ${item.prevention}`;
+  if(item.suggestion) out += `\n\nSuggestion: ${item.suggestion}`;
+  return out;
+}
+
+// fallback suggestion when many matches
+function makeOptionsList(items){
+  let text = "I found multiple possible matches. Please choose one by typing its number:\n";
+  items.slice(0,6).forEach((it, idx) => {
+    text += `${idx+1}. ${it.disease} — ${it.description.split('.').slice(0,1).join('.')}\n`;
+  });
+  text += "\nOr rephrase your question to be more specific.";
+  return text;
+}
+
+// ===================== Core logic =====================
+function handleQuery(q){
+  if(!q || !q.trim()) {
+    appendMessage("Please type a question or symptom to get started.", 'bot');
+    return;
+  }
+
+  appendMessage(q, 'user');
+  input.value = '';
+
+  // show typing
+  const typingMark = document.createElement('div');
+  typingMark.className = 'msg bot';
+  typingMark.innerHTML = '<div class="bubble bot">Thinking...</div>';
+  chat.appendChild(typingMark);
+  chat.scrollTop = chat.scrollHeight;
+
+  setTimeout(()=> {
+    // remove typing
+    if(typingMark && typingMark.parentElement) typingMark.remove();
+
+    // emergency check
+    if(isEmergency(q)){
+      appendMessage("This looks like a potential medical emergency. Please call your local emergency number or go to the nearest hospital immediately. This bot provides general info only.", 'bot');
+      return;
+    }
+
+    const matches = findMatches(q);
+
+    if(matches.length === 0){
+      // no matches — ask clarifying Q and suggest examples
+      appendMessage("Sorry, I couldn't find a specific disease match. Try asking like:\n- 'What are symptoms of dengue?'\n- 'How to prevent cholera?'\n- 'I have fever and rash, what could it be?'\n\nYou can also type 'examples' for sample questions.", 'bot');
+      return;
+    }
+
+    // If the user typed a number to choose from recent options (handle in UI by reading last user input),
+    // but since we respond immediately, handle single and multiple matches:
+    if(matches.length === 1){
+      const resp = formatDiseaseResponse(matches[0]);
+      appendMessage(resp, 'bot', `(Source: VitaBot internal dataset)`);
+      return;
+    }
+
+    // multiple matches: if the query was short and ambiguous, show options
+    // If one match has significantly higher score (we used ordering), show top 1
+    // We'll show top 1 if its keywords were direct disease name (we gave them higher score earlier).
+    // But since our findMatches returns disease matches first for exact keywords,
+    // top item likely is correct.
+    // Heuristics: if top match's description includes a direct keyword present in query, show top. Else show options.
+    const normalized = normalize(q);
+    const top = matches[0];
+    let directHit = false;
+    for(const kw of top.keywords){
+      if(normalized.includes(normalize(kw))) { directHit = true; break; }
+    }
+    if(directHit){
+      appendMessage(formatDiseaseResponse(top), 'bot', `(Matched: ${top.disease})`);
+      return;
+    }
+
+    // otherwise present multiple options
+    appendMessage(makeOptionsList(matches), 'bot');
+
+    // also append small pills as quick suggestions
+    matches.slice(0,6).forEach(it => appendPill(it.disease));
+
+  }, 450);
+}
+
+// ===================== UI wiring =====================
+sendBtn.addEventListener('click', ()=> handleQuery(input.value));
+input.addEventListener('keydown', (e)=> {
+  if(e.key === 'Enter') handleQuery(input.value);
+});
+
+// fill sample questions modal-like quick insert
+btnSample.addEventListener('click', ()=>{
+  const samples = [
+    "What are symptoms of malaria?",
+    "How to prevent dengue?",
+    "I have fever, headache and vomiting.",
+    "Tell me about hepatitis B",
+    "What to do for severe abdominal pain?",
+    "How to prevent COVID-19?",
+    "I have cough and shortness of breath."
+  ];
+  const pick = samples[Math.floor(Math.random()*samples.length)];
+  input.value = pick;
+  input.focus();
+});
+
+// starter message
+appendMessage("Hi! I'm VitaBot. I can provide brief descriptions, symptoms, prevention and suggestions for many diseases. Type your question (e.g., 'What are symptoms of typhoid?').", 'bot');
+
+</script>
+</body>
+</html>

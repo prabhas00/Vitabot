@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>VitaBot — Simple HTML Chatbot</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{--bg:#f6f8fa;--card:#fff;--accent:#2563eb}
+    body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
+    #app{width:420px;background:var(--card);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,0.08);padding:16px}
+    h2{margin:0 0 8px 0;font-size:20px}
+    #chat{height:340px;padding:12px;border-radius:8px;border:1px solid #eee;background:#fcfdff;overflow:auto}
+    .msg{margin:10px 0;display:flex}
+    .msg.user{justify-content:flex-end}
+    .bubble{max-width:82%;padding:10px 14px;border-radius:16px;line-height:1.3}
+    .bubble.user{background:#e6f0ff}
+    .bubble.bot{background:#f1f3f5}
+    #controls{display:flex;gap:8px;margin-top:12px}
+    input[type=text]{flex:1;padding:10px;border-radius:8px;border:1px solid #ddd}
+    button{background:var(--accent);color:#fff;border:none;padding:10px 14px;border-radius:8px;cursor:pointer}
+    .small{font-size:12px;color:#666;margin-top:8px}
+    .source{font-size:11px;color:#444;margin-top:6px}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <h2>VitaBot — Health Awareness Chatbot</h2>
+    <div id="chat" aria-live="polite"></div>
+
+    <div id="controls">
+      <input id="input" type="text" placeholder="Ask about malaria symptoms, prevention, etc." />
+      <button id="send">Send</button>
+    </div>
+    <div class="small">Rule-based demo (if-else). For demo & awareness only — not medical advice.</div>
+  </div>
+
+  <script>
+  // ======= Small dataset (add more items as needed) =======
+  const DB = [
+    {
+      disease: "Malaria",
+      keywords: ["malaria", "plasmodium"],
+      description: "Malaria is caused by parasites transmitted through Anopheles mosquitoes. Symptoms include fever, chills, headache, and sweating.",
+      symptoms: "Fever, chills, sweating, headache, nausea, muscle pain.",
+      prevention: "Use mosquito nets, eliminate stagnant water, apply insect repellents, and use antimalarial prophylaxis when recommended."
+    },
+    {
+      disease: "Dengue",
+      keywords: ["dengue"],
+      description: "Dengue is a viral infection spread by Aedes mosquitoes causing high fever, severe headache, pain behind the eyes, joint and muscle pain, and rash.",
+      symptoms: "High fever, severe headache, pain behind the eyes, joint/muscle pain, rash, bleeding in severe cases.",
+      prevention: "Avoid mosquito bites, use repellents, wear long sleeves, and remove standing water around homes."
+    },
+    {
+      disease: "Diabetes",
+      keywords: ["diabetes", "blood sugar", "sugar"],
+      description: "Diabetes affects how the body uses blood sugar (glucose). It requires lifelong management of diet, activity and sometimes medication.",
+      symptoms: "Increased thirst, frequent urination, unexplained weight loss, fatigue, blurred vision.",
+      prevention: "Healthy diet, regular exercise, maintaining healthy weight, regular check-ups."
+    }
+  ];
+
+  // ======= UI helpers =======
+  const chat = document.getElementById('chat');
+  const input = document.getElementById('input');
+  const sendBtn = document.getElementById('send');
+
+  function appendMessage(text, who='bot'){
+    const wrap = document.createElement('div');
+    wrap.className = 'msg ' + (who==='user' ? 'user' : 'bot');
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble ' + (who==='user' ? 'user' : 'bot');
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    chat.appendChild(wrap);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function appendSmall(text){
+    const d = document.createElement('div');
+    d.className = 'source';
+    d.textContent = text;
+    chat.appendChild(d);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  // ======= Simple NLP-ish helpers (no libraries) =======
+  function normalize(text){
+    return text.toLowerCase().replace(/[^\w\s]/g,'').trim();
+  }
+
+  function containsAny(text, arr){
+    return arr.some(k => text.includes(k));
+  }
+
+  // ======= Core rule-based response (if-else) =======
+  function getResponse(userText){
+    const t = normalize(userText);
+
+    // 1) Emergency / urgent checks
+    if (/\b(emergency|urgent|help now|severe|cannot breathe|chest pain|bleeding)\b/.test(t)) {
+      return {
+        response: "If this is a medical emergency, please call your local emergency number immediately or go to the nearest hospital. This bot provides general info only.",
+        meta: "EMERGENCY ADVICE"
+      };
+    }
+
+    // 2) Greeting / small talk
+    if (/\b(hi|hello|hey|good morning|good evening)\b/.test(t)) {
+      return { response: "Hello! I am VitaBot. Ask me about a disease, its symptoms, or prevention steps.", meta: "GREETING" };
+    }
+    if (/\b(thank|thanks|thankyou)\b/.test(t)) {
+      return { response: "You're welcome! Stay safe and healthy.", meta: "THANKS" };
+    }
+
+    // 3) Look for keyword of disease in DB
+    for (let item of DB) {
+      if (containsAny(t, item.keywords)) {
+        // If user asked about symptoms
+        if (/\b(symptom|sign|how do i know|how to tell|fever|pain)\b/.test(t)) {
+          return { response: `${item.disease} symptoms: ${item.symptoms}`, meta: item.disease };
+        }
+        // If user asked about prevention
+        if (/\b(prevent|prevention|avoid|protect|how to stop|preventive)\b/.test(t)) {
+          return { response: `${item.disease} prevention: ${item.prevention}`, meta: item.disease };
+        }
+        // If user asked general info
+        if (/\b(what is|tell me about|info|information|about)\b/.test(t) || t.length < 40) {
+          return { response: `${item.disease}: ${item.description}\nPrevention: ${item.prevention}`, meta: item.disease };
+        }
+        // Default: provide short summary + ask followup
+        return { response: `${item.disease}: ${item.description}\nWould you like to know symptoms or prevention steps?`, meta: item.disease };
+      }
+    }
+
+    // 4) If no disease keywords found, try to detect symptom-based queries (generic)
+    if (/\b(fever|headache|rash|cough|vomit|pain|thirst|urination|breath)\b/.test(t)) {
+      return { response: "I detect symptoms mentioned. Could you tell me which symptom is most severe or name a suspected disease? (e.g., malaria, dengue, diabetes)", meta: "SYMPTOM_PROMPT" };
+    }
+
+    // 5) If user asks for examples / help
+    if (/\b(example|what can i ask|how to use|help)\b/.test(t)) {
+      return { response: "Try asking: 'What are dengue symptoms?', 'How to prevent malaria?', or 'Tell me about diabetes'.", meta: "HELP" };
+    }
+
+    // 6) Fallback
+    return { response: "Sorry, I don't have information on that. Try asking about malaria, dengue, or diabetes, or type 'help' for examples.", meta: "FALLBACK" };
+  }
+
+  // ======= Event handlers =======
+  sendBtn.addEventListener('click', () => {
+    const q = input.value.trim();
+    if(!q) return;
+    appendMessage(q, 'user');
+    input.value = '';
+    const typing = setTimeout(()=> appendMessage('...', 'bot'), 250);
+
+    setTimeout(() => {
+      clearTimeout(typing);
+      // Remove last '...' bubble if there is one
+      const lastMsgs = chat.querySelectorAll('.msg.bot .bubble');
+      if(lastMsgs.length && lastMsgs[lastMsgs.length-1].textContent === '...'){
+        lastMsgs[lastMsgs.length-1].parentElement.remove();
+      }
+
+      const ans = getResponse(q);
+      appendMessage(ans.response, 'bot');
+      appendSmall('(Source: Local VitaBot dataset — demo only)');
+    }, 500);
+  });
+
+  input.addEventListener('keydown', (e)=> {
+    if(e.key === 'Enter') sendBtn.click();
+  });
+
+  // ======= Starter message =======
+  appendMessage("Hi! I'm VitaBot — ask about malaria, dengue, or diabetes (symptoms, prevention, or general info).", 'bot');
+
+  </script>
+</body>
+</html>
+
